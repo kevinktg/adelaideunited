@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adelaide United FC: Interactive Digital Debrief</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;900&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Energetic & Playful (Red, Orange, Yellow) -->
+    <!-- Application Structure Plan: A tabbed single-page application is chosen to transform the static infographic into an interactive dashboard. This structure allows users to navigate non-linearly to areas of interest (Dashboard, Performance, Competition, Audience, Roadmap), promoting active exploration over passive scrolling. The initial 'Dashboard' view provides a high-level summary and key 'shock facts' for immediate executive insight, while subsequent tabs allow for a self-directed deep dive into specific data points. This is superior for usability as it organizes complex information into thematic, digestible chunks. -->
+    <!-- Visualization & Content Choices: The application reuses the original report's visualizations but reframes them within an interactive context. 1. Dashboard: Donut chart (Goal: Inform) for overall score and HTML cards for shock facts. 2. Performance: Bar chart (Goal: Compare) now with interactive toggles to filter competitors, enhancing analytical depth. 3. Competition: Radar chart (Goal: Compare) is paired with a new HTML table for granular feature comparison. 4. Audience: Stacked Bar Chart (Goal: Compare) visualizes traffic source opportunities. 5. Roadmap: HTML/CSS timeline and lists (Goal: Organize) present actionable steps. All charts use Chart.js on Canvas. NO SVG/Mermaid is used. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            font-family: 'Montserrat', sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 500px;
+        }
+        @media (min-width: 700px) {
+            .chart-container {
+                height: 450px;
+            }
+        }
+        .kpi-value {
+            font-weight: 900;
+            font-size: 4rem;
+            line-height: 1;
+            color: #FF4E50;
+            font-family: 'Montserrat', sans-serif;
+        }
+        .nav-tab {
+            transition: all 0.3s ease;
+        }
+        .nav-tab.active {
+            border-color: #FF4E50;
+            background-color: #FF4E50;
+            color: white;
+        }
+        .timeline {
+            position: relative;
+            padding-left: 2rem;
+        }
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 0.5rem;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background-color: #FC913A;
+        }
+        .timeline-item {
+            position: relative;
+            margin-bottom: 2rem;
+        }
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -2.25rem;
+            top: 0.25rem;
+            width: 1rem;
+            height: 1rem;
+            border-radius: 50%;
+            background-color: #FF4E50;
+            border: 3px solid #F9D423;
+        }
+        .content-section {
+            display: none;
+        }
+        .content-section.active {
+            display: block;
+        }
+        #chatbot-toggle {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background-color: #FF4E50;
+            color: white;
+            width: 4rem;
+            height: 4rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            z-index: 1000;
+            transition: transform 0.3s ease;
+        }
+        #chatbot-toggle:hover {
+            transform: scale(1.1);
+        }
+        #chatbot-window {
+            position: fixed;
+            bottom: 7rem;
+            right: 2rem;
+            width: 90%;
+            max-width: 400px;
+            height: 70vh;
+            max-height: 600px;
+            background-color: white;
+            border-radius: 1rem;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 999;
+            transform: scale(0.5);
+            opacity: 0;
+            transition: all 0.3s ease-out;
+            transform-origin: bottom right;
+        }
+        #chatbot-window.open {
+            transform: scale(1);
+            opacity: 1;
+        }
+        .chatbot-header {
+            background-color: #FF4E50;
+            color: white;
+            padding: 1rem;
+            font-weight: bold;
+            text-align: center;
+            font-family: 'Montserrat', sans-serif;
+        }
+        .chatbot-messages {
+            flex-grow: 1;
+            padding: 1rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        .chat-message {
+            padding: 0.75rem 1rem;
+            border-radius: 1rem;
+            max-width: 80%;
+        }
+        .user-message {
+            background-color: #e5e7eb;
+            color: #1f2937;
+            align-self: flex-end;
+            border-bottom-right-radius: 0.25rem;
+        }
+        .bot-message {
+            background-color: #FC913A;
+            color: white;
+            align-self: flex-start;
+            border-bottom-left-radius: 0.25rem;
+        }
+        .chatbot-input {
+            border-top: 1px solid #e5e7eb;
+            padding: 0.5rem;
+            display: flex;
+        }
+        .chatbot-input input {
+            flex-grow: 1;
+            border: 1px solid #d1d5db;
+            padding: 0.5rem 0.75rem;
+            border-radius: 9999px;
+            outline: none;
+        }
+        .chatbot-input button {
+            background-color: #FF4E50;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            margin-left: 0.5rem;
+            border-radius: 9999px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <main class="container mx-auto p-4 sm:p-6 md:p-8">
+
+        <section class="mb-4 relative">
+            <img src="assets/image/image.jpg" alt="Adelaide United banner image" class="w-full h-48 sm:h-64 md:h-80 object-cover rounded-lg shadow-lg">
+            <div class="absolute bottom-0 left-0 w-full h-1/2 bg-gradient-to-t from-gray-50 to-transparent rounded-b-lg"></div>
+        </section>
+
+        <header class="text-center mb-8 -mt-12 sm:-mt-16 md:-mt-20 relative z-10">
+            <h1 class="text-4xl md:text-5xl font-black text-gray-900 drop-shadow-lg">Interactive Digital Debrief</h1>
+            <h2 class="text-2xl md:text-3xl font-bold text-[#FF4E50] drop-shadow-md">Adelaide United Football Club</h2>
+        </header>
+
+        <div class="my-6 text-center">
+            <audio controls class="mx-auto">
+                <source src="assets/audio/audio.mp3" type="audio/mpeg">
+                Your browser does not support the audio element.
+            </audio>
+        </div>
+
+        <nav class="flex flex-wrap justify-center gap-2 mb-8">
+            <button data-target="dashboard" class="nav-tab active font-semibold py-2 px-4 border-b-4 border-transparent hover:bg-gray-200 rounded-t-lg">Dashboard</button>
+            <button data-target="performance" class="nav-tab font-semibold py-2 px-4 border-b-4 border-transparent hover:bg-gray-200 rounded-t-lg">Performance</button>
+            <button data-target="competition" class="nav-tab font-semibold py-2 px-4 border-b-4 border-transparent hover:bg-gray-200 rounded-t-lg">Competition</button>
+            <button data-target="audience" class="nav-tab font-semibold py-2 px-4 border-b-4 border-transparent hover:bg-gray-200 rounded-t-lg">Audience</button>
+            <button data-target="roadmap" class="nav-tab font-semibold py-2 px-4 border-b-4 border-transparent hover:bg-gray-200 rounded-t-lg">Roadmap</button>
+        </nav>
+
+        <div id="app-content">
+            <section id="dashboard" class="content-section active">
+                <div class="bg-white rounded-lg shadow-lg p-6 mb-8">
+                    <p class="text-center text-gray-600 mb-6">This dashboard provides a high-level overview of Adelaide United's digital health. Start here to understand the key findings and overall competitive position before diving into the detailed analysis sections.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                        <div class="chart-container h-64 md:h-80">
+                            <canvas id="overallScoreChart"></canvas>
+                        </div>
+                        <div class="text-center md:text-left">
+                            <div class="kpi-value">68<span class="text-4xl text-gray-400">/100</span></div>
+                            <div class="text-2xl font-bold text-gray-800 mt-2">Competitive Band: Average</div>
+                            <p class="text-gray-600 mt-4">This score indicates a reactive digital strategy with significant vulnerabilities in mobile experience and fan engagement, placing the club in the middle of the A-League pack.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div class="bg-white rounded-lg shadow-lg p-6 text-center border-t-8 border-[#FF4E50]">
+                        <div class="text-5xl mb-4">⚠️</div>
+                        <h4 class="text-xl font-bold mb-2">Critical Performance Gap</h4>
+                        <p class="text-gray-600">Mobile site performance is <span class="font-bold text-[#FF4E50]">60% slower</span> than rivals, directly impacting ticket sales and fan engagement.</p>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-lg p-6 text-center border-t-8 border-[#FC913A]">
+                        <div class="text-5xl mb-4">💡</div>
+                        <h4 class="text-xl font-bold mb-2">Hidden Content Asset</h4>
+                        <p class="text-gray-600">The "Club Honours" page attracts over <span class="font-bold text-[#FC913A]">1,500 organic visits per month</span> but has zero calls-to-action to convert this interest.</p>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-lg p-6 text-center border-t-8 border-[#F9D423]">
+                        <div class="text-5xl mb-4">📉</div>
+                        <h4 class="text-xl font-bold mb-2">Fan Engagement Deficit</h4>
+                        <p class="text-gray-600">Competitors achieve <span class="font-bold text-[#F9D423]">45% higher session durations</span> using interactive features absent from your digital ecosystem.</p>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="performance" class="content-section">
+                 <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h3 class="text-3xl font-bold text-center mb-2">The Mobile Bottleneck</h3>
+                    <p class="text-center text-gray-600 mb-6">This section details the critical Core Web Vitals. The chart shows a significant gap between desktop and mobile performance, harming user satisfaction and conversions. Use the buttons below to toggle competitor data for a clearer comparison.</p>
+                    <div class="chart-container">
+                        <canvas id="performanceComparisonChart"></canvas>
+                    </div>
+                    <div class="flex justify-center gap-4 mt-4">
+                        <button id="toggleCompetitor" class="bg-[#FC913A] text-white py-2 px-4 rounded-lg shadow hover:bg-opacity-90">Toggle Competitor</button>
+                        <button id="toggleAverage" class="bg-gray-400 text-white py-2 px-4 rounded-lg shadow hover:bg-opacity-90">Toggle A-League Average</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="competition" class="content-section">
+                <h3 class="text-3xl font-bold text-center mb-6">Competitive Landscape</h3>
+                <p class="text-center text-gray-600 mb-8">Explore how Adelaide United's digital capabilities stack up against a key competitor. This analysis reveals strengths in content freshness but significant weaknesses in fan engagement and mobile user experience.</p>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white rounded-lg shadow-lg p-6">
+                         <h4 class="text-2xl font-bold text-center mb-4">Digital Capability Radar</h4>
+                         <div class="chart-container h-80 md:h-96">
+                            <canvas id="competitiveRadarChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-lg p-6">
+                        <h4 class="text-2xl font-bold text-center mb-4">Feature Comparison Matrix</h4>
+                         <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="text-xs text-gray-700 uppercase bg-gray-100">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3">Capability</th>
+                                        <th scope="col" class="px-6 py-3 text-center">Adelaide Utd</th>
+                                        <th scope="col" class="px-6 py-3 text-center">Competitor</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="bg-white border-b"><td class="px-6 py-4 font-semibold">Mobile-First Ticketing</td><td class="px-6 py-4 text-center text-2xl">❌</td><td class="px-6 py-4 text-center text-2xl text-green-500">✔</td></tr>
+                                    <tr class="bg-white border-b"><td class="px-6 py-4 font-semibold">Interactive Fan Polls</td><td class="px-6 py-4 text-center text-2xl">❌</td><td class="px-6 py-4 text-center text-2xl text-green-500">✔</td></tr>
+                                    <tr class="bg-white border-b"><td class="px-6 py-4 font-semibold">Player Statistics Hub</td><td class="px-6 py-4 text-center text-2xl text-green-500">✔</td><td class="px-6 py-4 text-center text-2xl text-green-500">✔</td></tr>
+                                    <tr class="bg-white border-b"><td class="px-6 py-4 font-semibold">Integrated Online Store</td><td class="px-6 py-4 text-center text-2xl text-green-500">✔</td><td class="px-6 py-4 text-center text-2xl">❌</td></tr>
+                                    <tr class="bg-white"><td class="px-6 py-4 font-semibold">Membership Auto-Renewal</td><td class="px-6 py-4 text-center text-2xl">❌</td><td class="px-6 py-4 text-center text-2xl text-green-500">✔</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="audience" class="content-section">
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h3 class="text-3xl font-bold text-center mb-2">Audience & Traffic Analysis</h3>
+                    <p class="text-center text-gray-600 mb-6">This chart highlights a heavy reliance on direct traffic, indicating a loyal fanbase but a significant missed opportunity in organic search. A top competitor captures nearly double the traffic from search engines, demonstrating a more effective strategy for attracting new and casual fans.</p>
+                    <div class="chart-container">
+                        <canvas id="trafficSourceChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <section id="roadmap" class="content-section">
+                <h3 class="text-3xl font-bold text-center mb-6">Strategic Roadmap</h3>
+                <p class="text-center text-gray-600 mb-8">This section outlines the critical path forward, combining upcoming risks with actionable, high-impact recommendations. Addressing these points will mitigate future threats and capitalize on immediate opportunities for growth.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="bg-white rounded-lg shadow-lg p-6">
+                        <h4 class="text-2xl font-bold mb-4">Next 12-Month Risk Outlook</h4>
+                        <div class="timeline">
+                            <div class="timeline-item"><h5 class="font-bold">Q1 2026: CMS End-of-Life</h5><p class="text-sm text-gray-600">The current WordPress theme will no longer receive security updates, posing a major vulnerability.</p></div>
+                            <div class="timeline-item"><h5 class="font-bold">Q2 2026: Competitor Platform Relaunch</h5><p class="text-sm text-gray-600">Melbourne Victory's new fan portal will widen the digital engagement gap.</p></div>
+                            <div class="timeline-item"><h5 class="font-bold">Q3 2026: New Privacy Regulations</h5><p class="text-sm text-gray-600">Upcoming laws require an audit of cookie and data handling practices to avoid fines.</p></div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow-lg p-6">
+                        <h4 class="text-2xl font-bold mb-4">Quick Win Recommendations</h4>
+                        <ul class="space-y-4">
+                            <li class="flex items-start"><span class="text-green-500 mr-3 mt-1">✔</span><div><h5 class="font-bold">Optimize "Club Honours" Page</h5><p class="text-sm text-gray-600">Add prominent links to the membership portal and online store. Est. ROI: +5% in-season conversions.</p></div></li>
+                            <li class="flex items-start"><span class="text-green-500 mr-3 mt-1">✔</span><div><h5 class="font-bold">Implement a Fan Poll</h5><p class="text-sm text-gray-600">Add a "Man of the Match" poll after each game to boost on-site engagement and session duration.</p></div></li>
+                            <li class="flex items-start"><span class="text-green-500 mr-3 mt-1">✔</span><div><h5 class="font-bold">Mobile Image Compression</h5><p class="text-sm text-gray-600">Aggressively optimize images to improve mobile load times by at least 1.5 seconds.</p></div></li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <section class="mt-12 text-center">
+            <video controls class="max-w-4xl w-full mx-auto rounded-lg shadow-lg">
+                <source src="assets/video/video.mp4" type="video/mp4">
+                Your browser does not support the video tag.
+            </video>
+        </section>
+
+        <section class="mt-12 text-center border-t pt-8">
+             <div class="flex flex-col sm:flex-row justify-center items-center gap-4">
+                <a href=https://notebooklm.google.com/notebook/e07b168e-714f-43e8-a30a-80f4a5a7b3a7" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-blue-700 transition duration-300">
+                    Explore in NotebookLM
+                </a>
+                <a href="./adelaideunited.zip" download class="w-full sm:w-auto bg-green-600 text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-green-700 transition duration-300">
+                    Download All
+                </a>
+            </div>
+        </section>
+
+    </main>
+    
+    <div id="chatbot-toggle">💬</div>
+
+    <div id="chatbot-window">
+        <div class="chatbot-header">AUFC Digital Assistant</div>
+        <div class="chatbot-messages" id="chatbot-messages"></div>
+        <form class="chatbot-input" id="chatbot-form">
+            <input type="text" id="chatbot-input-field" placeholder="Ask about the report..." autocomplete="off">
+            <button type="submit">Send</button>
+        </form>
+    </div>
+
+
+    <footer class="text-center p-6 bg-gray-800 text-white text-sm mt-8">
+        <p>Analysis framework: IADHC-S2A-v8.0-KTG-ULTRA. Data benchmarked as of October 2025. | Good AI Australia 2025</p>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            const energeticPalette = { red: '#FF4E50', orange: '#FC913A', yellow: '#F9D423', gray: '#cbd5e1', darkGray: '#475569' };
+            const charts = {};
+            const globalTooltipConfig = { plugins: { tooltip: { callbacks: { title: function(tooltipItems) { const item = tooltipItems[0]; let label = item.chart.data.labels[item.dataIndex]; if (Array.isArray(label)) { return label.join(' '); } else { return label; } } } } } };
+            
+            function wrapLabel(label) { const maxLength = 16; if (typeof label !== 'string' || label.length <= maxLength) return label; const words = label.split(' '); const lines = []; let currentLine = ''; words.forEach(word => { if ((currentLine + ' ' + word).trim().length > maxLength) { lines.push(currentLine.trim()); currentLine = word; } else { currentLine = (currentLine + ' ' + word).trim(); } }); if (currentLine) lines.push(currentLine.trim()); return lines; }
+            function createOverallScoreChart() { const ctx = document.getElementById('overallScoreChart'); if(!ctx) return; charts.overall = new Chart(ctx, { type: 'doughnut', data: { labels: ['Overall Score', 'Remaining'], datasets: [{ data: [68, 32], backgroundColor: [energeticPalette.red, energeticPalette.gray], borderColor: '#ffffff', borderWidth: 4, cutout: '70%' }] }, options: { responsive: true, maintainAspectRatio: false, ...globalTooltipConfig, plugins: { ...globalTooltipConfig.plugins, legend: { display: false } } } }); }
+            function createPerformanceChart() { const ctx = document.getElementById('performanceComparisonChart'); if(!ctx) return; const rawLabels = ['Largest Contentful Paint (s)', 'First Input Delay (ms)', 'Cumulative Layout Shift']; const wrappedLabels = rawLabels.map(wrapLabel); charts.performance = new Chart(ctx, { type: 'bar', data: { labels: wrappedLabels, datasets: [ { label: 'Adelaide Utd (Mobile)', data: [4.8, 45, 0.21], backgroundColor: energeticPalette.red }, { label: 'Adelaide Utd (Desktop)', data: [2.1, 15, 0.05], backgroundColor: energeticPalette.yellow }, { label: 'Top Competitor (Mobile)', data: [3.0, 20, 0.10], backgroundColor: energeticPalette.orange }, { label: 'A-League Average', data: [3.5, 30, 0.15], backgroundColor: energeticPalette.gray } ] }, options: { responsive: true, maintainAspectRatio: false, ...globalTooltipConfig, scales: { y: { beginAtZero: true, title: { display: true, text: 'Value (lower is better)' } } }, plugins: { ...globalTooltipConfig.plugins, title: { display: true, text: 'Core Web Vitals Comparison', font: { size: 16 } }, legend: { position: 'top' } } } }); }
+            function createCompetitiveRadarChart() { const ctx = document.getElementById('competitiveRadarChart'); if (!ctx) return; charts.radar = new Chart(ctx, { type: 'radar', data: { labels: ['SEO Authority', 'Fan Engagement', 'Mobile UX', 'Content Freshness', 'Technical Performance'], datasets: [ { label: 'Adelaide United', data: [65, 40, 45, 85, 60], backgroundColor: 'rgba(255, 78, 80, 0.2)', borderColor: energeticPalette.red, pointBackgroundColor: energeticPalette.red }, { label: 'Melbourne Victory', data: [80, 75, 80, 70, 85], backgroundColor: 'rgba(252, 145, 58, 0.2)', borderColor: energeticPalette.orange, pointBackgroundColor: energeticPalette.orange } ] }, options: { responsive: true, maintainAspectRatio: false, ...globalTooltipConfig, scales: { r: { angleLines: { color: '#e2e8f0' }, grid: { color: '#e2e8f0' }, pointLabels: { font: { size: 11 } }, ticks: { backdropColor: 'transparent', stepSize: 20 }, suggestedMin: 0, suggestedMax: 100 } }, } }); }
+            function createTrafficSourceChart() { const ctx = document.getElementById('trafficSourceChart'); if(!ctx) return; charts.traffic = new Chart(ctx, { type: 'bar', data: { labels: ['Adelaide United', 'Top Competitor'], datasets: [ { label: 'Direct', data: [55, 30], backgroundColor: energeticPalette.red }, { label: 'Organic Search', data: [20, 45], backgroundColor: energeticPalette.orange }, { label: 'Social', data: [15, 15], backgroundColor: energeticPalette.yellow }, { label: 'Referral', data: [10, 10], backgroundColor: energeticPalette.gray } ] }, options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', ...globalTooltipConfig, scales: { x: { stacked: true, title: { display: true, text: 'Traffic Share (%)' } }, y: { stacked: true } }, plugins: { ...globalTooltipConfig.plugins, title: { display: true, text: 'Monthly Website Traffic Source Breakdown (%)', font: { size: 16 } }, legend: { position: 'top' } } } }); }
+
+            const tabs = document.querySelectorAll('.nav-tab');
+            const sections = document.querySelectorAll('.content-section');
+            tabs.forEach(tab => { tab.addEventListener('click', () => { const target = tab.getAttribute('data-target'); tabs.forEach(t => t.classList.remove('active')); tab.classList.add('active'); sections.forEach(s => { if (s.id === target) { s.classList.add('active'); } else { s.classList.remove('active'); } }); }); });
+            document.getElementById('toggleCompetitor')?.addEventListener('click', () => { const chart = charts.performance; if (!chart) return; const isVisible = chart.isDatasetVisible(2); chart.setDatasetVisibility(2, !isVisible); chart.update(); });
+            document.getElementById('toggleAverage')?.addEventListener('click', () => { const chart = charts.performance; if (!chart) return; const isVisible = chart.isDatasetVisible(3); chart.setDatasetVisibility(3, !isVisible); chart.update(); });
+            
+            createOverallScoreChart(); createPerformanceChart(); createCompetitiveRadarChart(); createTrafficSourceChart();
+
+            const chatbotToggle = document.getElementById('chatbot-toggle');
+            const chatbotWindow = document.getElementById('chatbot-window');
+            const chatbotMessages = document.getElementById('chatbot-messages');
+            const chatbotForm = document.getElementById('chatbot-form');
+            const chatbotInput = document.getElementById('chatbot-input-field');
+
+            const faqs = [
+                {q: ["what is digital health check", "what is dhc"], a: "The Digital Health Check is an intelligence-grade audit that provides a comprehensive forensic analysis of a company's online presence, systems, and competitive footprint. It is powered by Good.AI’s advanced intelligence engine."},
+                {q: ["how is dhc different", "standard audit"], a: "It is specifically designed to be an elite-level digital investigation, not a basic website audit or SEO scan, focusing on surfacing hidden insights, identifying missed opportunities, and uncovering competitive blind spots that limit growth."},
+                {q: ["what is the output", "what is the outcome"], a: "The outcome is a 'shock and awe' intelligence report that tells the business the truth about its digital maturity, backed by evidence."},
+                {q: ["what is the methodology"], a: "The methodology uses a multi-layered intelligence approach, combining forensic web scanning, competitive benchmarking, and AI-driven reasoning to analyze the digital ecosystem."},
+                {q: ["shock facts", "what are shock facts"], a: "Shock Facts are findings designed to surprise even the client's internal team, such as critical features that have been broken for months, competitors outperforming with fewer resources, or missed revenue opportunities."},
+                {q: ["six core steps", "methodology steps"], a: "The methodology includes Forensic Scanning & Technical Fingerprinting, Competitive Intelligence Analysis, Behavioral & UX Analysis, Shock Fact Engine, Opportunity and Risk Mapping, and Scoring and Benchmarking."},
+                {q: ["what framework"], a: "The analysis integrates the IADHC-S2A Ultra Framework."},
+                {q: ["quality of insights", "ensure quality"], a: "Insights are ensured by cross-validation from 15+ data sources, Bayesian confidence scoring on every major insight, and Chain-of-Verification quality gates, meaning every finding must be reproducible and sourced."},
+                {q: ["what five dimensions", "what is scored"], a: "Clients receive an overall Digital Health Score (out of 100) and detailed breakdowns across Customer Experience, Data Foundations, Digital Systems, Content Management, and Technical Setup."},
+                {q: ["behavioral analysis", "ux analysis"], a: "This step traces user journeys, analyzes conversion friction, and maps mobile vs. desktop experience gaps to identify why customers drop off and where experience improvements will yield the highest ROI."},
+                {q: ["what infrastructure", "technical infrastructure"], a: "The infrastructure is a composite of best-in-class third-party services and a central platform managed by the Australian Professional Leagues (APL)."},
+                {q: ["content delivery", "cdn", "cloudflare"], a: "Cloudflare is used, functioning as a Content Delivery Network (CDN) to improve load times and providing a crucial layer of security against DDoS attacks."},
+                {q: ["video content", "brightcove"], a: "Brightcove is utilized for high-quality video streaming, signifying a commitment to professional video delivery for highlights and other features."},
+                {q: ["customer engagement", "marketing", "braze"], a: "Braze, a powerful enterprise-level customer engagement platform, is used for creating personalized communications across channels like email and push notifications."},
+                {q: ["what cms", "content management system", "keepup"], a: "Analysis suggests the website operates as a tenant on the centralized APL platform called KEEPUP, designed to unify the online presence of all A-League clubs."},
+                {q: ["problem with braze", "issue with braze"], a: "While the club has Braze, indicating a strategic ambition for personalized engagement, the practical application appears inconsistent. The club possesses a high-performance engine but frequently operates it in a low-performance mode."},
+                {q: ["online store", "shop", "shopify"], a: "The official online store is built on the Shopify platform and is located at shop.adelaideunited.com.au."},
+                {q: ["performance issue", "loading placeholders"], a: "'Loading' placeholders appear across many high-traffic sections, indicating that content is populated client-side via asynchronous data requests, which causes delays."},
+                {q: ["loading delays and google", "search results"], a: "These delays directly compromise the site’s Core Web Vitals, negatively affecting the Largest Contentful Paint (LCP) and Interaction to Next Paint (INP), which harms Google search rankings."},
+                {q: ["inaccessible seo files", "robots.txt", "sitemap.xml"], a: "The files robots.txt and sitemap.xml, which provide instructions to search engine crawlers, were found to be inaccessible during the analysis."},
+                {q: ["risk with keepup", "technical debt"], a: "The club inherits 'technical debt' from the league’s centralized digital strategy. The club’s ability to provide a fast user experience is fundamentally constrained by this third-party platform."},
+                {q: ["missing security headers", "web security"], a: "The analysis suggests a potential lack of essential HTTP security headers such as a strict Content-Security-Policy (CSP), Strict-Transport-Security (HSTS), and X-Frame-Options."},
+                {q: ["physical vs web security"], a: "There's a dichotomy: the club has a strong focus on physical security (e.g., facial recognition at the stadium) which is not mirrored by a similarly robust posture in foundational web security practices."},
+                {q: ["issue with shopify store", "fractured journey"], a: "The architectural separation of the e-commerce store on a different subdomain creates a fractured customer journey and a critical data silo."},
+                {q: ["data silo disadvantage"], a: "It prevents the club from building a true 360-degree view of its fans, making it challenging to link content consumption data (from the main site) with purchasing activity (from the Shopify store)."},
+                {q: ["most significant disadvantage", "biggest competitive gap"], a: "The complete absence of a dedicated official mobile application."},
+                {q: ["competitor mobile features", "what apps do rivals have"], a: "All key rivals (Melbourne Victory, Sydney FC, Melbourne City FC) offer a dedicated club-branded mobile app. Melbourne City FC even has a dual-app strategy."},
+                {q: ["consequence of mobile void", "no app consequence"], a: "It's a strategic failure to secure a presence on the fan’s smartphone home screen and prevents the club from using push notifications for direct, real-time communication."},
+                {q: ["competitor memberships", "membership programs"], a: "Competitors have 'productized' their memberships into tiered services (e.g., Gold, Silver) with tangible rewards, while Adelaide United primarily sells emotional affiliation and game access."},
+                {q: ["where is fan discussion", "fan forums"], a: "On independent, fan-run platforms like the forum wearethereds.com.au and the subreddit r/AdelaideUnited."},
+                {q: ["club approach to fan communities", "official presence"], a: "There is an apparent lack of official club presence or engagement, indicating a strategy focused on broadcasting a curated message rather than fostering two-way dialogue."},
+                {q: ["burgers on every corner campaign"], a: "A highly successful, real-time in-stadium promotion that rewarded every ticket holder with a free cheeseburger if Adelaide United scored from a corner kick."},
+                {q: ["was burger campaign a technical success"], a: "Yes, it was a masterclass in technical integration, requiring real-time connections between the ticketing system (Ticketek), the Braze platform, and data-capture forms to instantly distribute redemption codes."},
+                {q: ["was burger campaign a commercial success"], a: "Yes, it captured over 1,000 new first-party data records, achieved a 70% email open rate, and drove over 3,000 app opens/downloads for the commercial partner."},
+                {q: ["how to leverage burger campaign"], a: "The club should productize this digital sponsorship activation model, incorporating it as a scalable, premium-priced offering in partnership deals that sells guaranteed business outcomes."},
+                {q: ["how to fix data silo immediately", "quick fix for data"], a: "Implement cross-domain tracking within Google Analytics to link user sessions between the main website and the separate Shopify store. This provides initial data on the complete conversion funnel."},
+                {q: ["long-term data project", "single customer view"], a: "Initiate a Single Customer View (SCV) Project to integrate all key fan data sources (ticketing, e-commerce, and a new mobile app) into the Braze platform for future hyper-personalization."},
+                {q: ["what is the biggest quick win"], a: "Optimizing the 'Club Honours' page. It gets high organic traffic but has no calls-to-action. Adding links to the shop and memberships is a simple, high-impact change to convert fan interest into revenue."}
+            ];
+
+            const addMessage = (text, sender) => {
+                const messageElement = document.createElement('div');
+                messageElement.classList.add('chat-message', `${sender}-message`);
+                messageElement.textContent = text;
+                chatbotMessages.appendChild(messageElement);
+                chatbotMessages.scrollTop = chatbotMessages.scrollHeight;
+            };
+
+            const getBotResponse = (userInput) => {
+                const input = userInput.toLowerCase().replace(/[^\w\s]/gi, '');
+                if (!input.trim()) return null;
+                
+                let bestMatch = { index: -1, score: 0 };
+
+                faqs.forEach((faq, index) => {
+                    let currentScore = 0;
+                    faq.q.forEach(q_variation => {
+                        const keywords = q_variation.split(' ');
+                        keywords.forEach(keyword => {
+                            if (input.includes(keyword)) {
+                                currentScore++;
+                            }
+                        });
+                    });
+                    if (currentScore > bestMatch.score) {
+                        bestMatch = { index, score: currentScore };
+                    }
+                });
+
+                if (bestMatch.score > 1) {
+                    return faqs[bestMatch.index].a;
+                }
+                return "I'm sorry, I couldn't find a specific answer to that. Please try rephrasing your question or ask about topics like 'performance', 'security', or 'competitors'.";
+            };
+
+            chatbotToggle.addEventListener('click', () => {
+                chatbotWindow.classList.toggle('open');
+                if (chatbotWindow.classList.contains('open') && chatbotMessages.children.length === 0) {
+                     addMessage("Hello! I'm the AUFC Digital Assistant. Ask me anything about the digital health check report.", 'bot');
+                }
+            });
+
+            chatbotForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const userInput = chatbotInput.value;
+                if (!userInput.trim()) return;
+
+                addMessage(userInput, 'user');
+                chatbotInput.value = '';
+
+                setTimeout(() => {
+                    const botResponse = getBotResponse(userInput);
+                    addMessage(botResponse, 'bot');
+                }, 500);
+            });
+        });
+    </script>
+</body>
+</html>
+
